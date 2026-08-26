@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Дұрыс тамақтану кеңесшісі</title>
+<style>
+body{font-family:Arial,sans-serif;background:linear-gradient(135deg,#e0f7ff,#f3fff5);padding:20px;margin:0}
+.box{max-width:900px;margin:20px auto;background:#fff;padding:30px;border-radius:25px;box-shadow:0 5px 25px rgba(0,0,0,.15)}
+h1{text-align:center;color:#0878ae}.subtitle{text-align:center;color:#666;font-size:17px;margin-bottom:25px}
+label{font-weight:bold}input,select{width:100%;padding:12px;margin:8px 0 15px;box-sizing:border-box;border:1px solid #ccc;border-radius:10px;font-size:16px}
+button{border:0;border-radius:12px;color:white;font-size:17px;font-weight:bold;cursor:pointer;padding:14px;width:100%;margin-top:10px}
+.main{background:#1597d4}.analysis-btn{background:#7b61ff}
+.result{margin-top:25px;padding:20px;background:#eefaff;border-radius:18px}.info,.stat{background:white;padding:12px;border-radius:10px;margin:8px 0}
+.schedule{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.time{padding:15px;background:#f4f4f4;border-radius:12px;text-align:center}
+.drink{width:auto;background:#1597d4;padding:10px 15px;font-size:14px}.done{background:#d8f5df!important}
+.progress{width:100%;height:25px;background:#ddd;border-radius:20px;overflow:hidden}.bar{height:100%;width:0;background:#1597d4;transition:.5s}
+.final,.analysis{display:none;margin-top:25px;padding:25px;text-align:center;border-radius:20px}.analysis{background:#f5f2ff}
+table{width:100%;border-collapse:collapse;margin-top:20px;background:#fff}th,td{padding:9px;border:1px solid #ddd;text-align:center}th{background:#1597d4;color:white}
+canvas{width:100%;height:350px;margin-top:20px;background:white;border-radius:12px}
+@media(max-width:600px){.box{padding:18px}.schedule{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>💧 ДҰРЫС ТАМАҚТАНУ КЕҢЕСШІСІ</h1>
+<div class="subtitle">Су ішу бақылау жүйесі • динамика және болжам</div>
+
+<label>👤 Атыңыз:</label>
+<input id="name" type="text" placeholder="Атыңызды енгізіңіз">
+<label>🎂 Жасыңыз:</label>
+<input id="age" type="number" placeholder="Мысалы: 15">
+<label>⚖️ Салмағыңыз (кг):</label>
+<input id="weight" type="number" placeholder="Мысалы: 50">
+<label>🏃 Физикалық белсенділік:</label>
+<select id="activity"><option>Төмен</option><option>Орташа</option><option>Жоғары</option></select>
+
+<button class="main" onclick="calculate()">💧 СУ НОРМАСЫН ЕСЕПТЕУ</button>
+
+<div id="result" class="result" style="display:none">
+<h2>📊 Сіздің нәтижеңіз</h2>
+<div class="info">
+<p>👤 Аты: <b id="rname"></b></p>
+<p>💧 Су нормасы: <b id="total">1100</b> мл</p>
+<p>🥤 Ішілгені: <b id="drunk">0</b> мл</p>
+<p>⚠️ Қалғаны: <b id="left">1100</b> мл</p>
+<p>📊 Орындалуы: <b id="percent">0</b>%</p>
+</div>
+<div class="progress"><div id="bar" class="bar"></div></div>
+<h2>⏰ Су ішу кестесі</h2>
+<p>08:00 – 18:00 аралығы • әр уақытта <b>100 мл</b></p>
+<div id="schedule" class="schedule"></div>
+<button class="main" onclick="checkResult()">📊 НӘТИЖЕНІ ТЕКСЕРУ</button>
+<div id="finalResult" class="final"></div>
+<button class="analysis-btn" onclick="showAnalysis()">📈 ТАЛДАУ ЖӘНЕ БОЛЖАМ</button>
+<div id="analysis" class="analysis">
+<h2 style="color:#5a43d6">📈 Су ішу динамикасы және болжам</h2>
+<div id="analysisText"></div>
+<div id="analysisTable"></div>
+<canvas id="waterChart"></canvas>
+</div>
+</div>
+</div>
+
+<script>
+const times=["08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00"];
+let totalWater=1100, drunkWater=0, clicked=[];
+
+function calculate(){
+ const name=document.getElementById("name").value.trim();
+ const age=Number(document.getElementById("age").value);
+ const weight=Number(document.getElementById("weight").value);
+ if(!name)return alert("Атыңызды енгізіңіз!");
+ if(age<=0)return alert("Жасыңызды дұрыс енгізіңіз!");
+ if(weight<=0)return alert("Салмағыңызды дұрыс енгізіңіз!");
+ totalWater=1100; drunkWater=0; clicked=[];
+ document.getElementById("rname").textContent=name;
+ document.getElementById("total").textContent=totalWater;
+ document.getElementById("drunk").textContent=0;
+ document.getElementById("left").textContent=totalWater;
+ document.getElementById("percent").textContent=0;
+ document.getElementById("bar").style.width="0%";
+ document.getElementById("result").style.display="block";
+ document.getElementById("finalResult").style.display="none";
+ document.getElementById("analysis").style.display="none";
+ createSchedule();
+}
+function createSchedule(){
+ const s=document.getElementById("schedule");s.innerHTML="";
+ for(let h=8;h<=18;h++){
+  const d=document.createElement("div");d.className="time";d.id="time"+h;
+  d.innerHTML=`<b>🕐 ${h}:00</b><br><br>💧 100 мл<br><button class="drink" onclick="drink(${h})">💧 Іштім</button>`;
+  s.appendChild(d);
+ }
+}
+function drink(hour){
+ if(clicked.includes(hour))return;
+ clicked.push(hour);drunkWater+=100;
+ const b=document.getElementById("time"+hour);b.classList.add("done");b.querySelector("button").textContent="✅ Ішілді";
+ update();
+}
+function update(){
+ const left=totalWater-drunkWater, p=Math.round(drunkWater/totalWater*100);
+ document.getElementById("drunk").textContent=drunkWater;
+ document.getElementById("left").textContent=left;
+ document.getElementById("percent").textContent=p;
+ document.getElementById("bar").style.width=Math.min(p,100)+"%";
+}
+function checkResult(){
+ const r=document.getElementById("finalResult"),p=Math.round(drunkWater/totalWater*100);r.style.display="block";
+ if(p>=100){r.style.background="#d8f5df";r.innerHTML=`<div style="font-size:55px">🎉🏆🥳</div><h2>УРА! ЖАРАЙСЫЗ!</h2><h3>💧 Су нормасы 100% орындалды!</h3><p>Сіз <b>${drunkWater} мл</b> су іштіңіз.</p>`}
+ else{r.style.background="#ffe5e5";r.innerHTML=`<div style="font-size:55px">😔💧</div><h3>❌ Су нормасы орындалмады</h3><p>Ішілгені: <b>${drunkWater} мл</b></p><p>Қалғаны: <b>${totalWater-drunkWater} мл</b></p>`}
+}
+function showAnalysis(){
+ document.getElementById("analysis").style.display="block";
+ let actual=[],t=0;
+ for(let i=0;i<times.length;i++){if(clicked.includes(i+8))t+=100;actual.push(t)}
+ const completed=clicked.length,avg=completed?t/completed:0;
+ let predicted=actual.map((v,i)=>i<completed?v:Math.min(t+avg*(i-completed+1),totalWater));
+ const p=Math.round(t/totalWater*100),rem=totalWater-t;
+ document.getElementById("analysisText").innerHTML=`
+ <div class="stat">💧 Су нормасы: <b>${totalWater} мл</b></div>
+ <div class="stat">🥤 Ішілген су: <b>${t} мл</b></div>
+ <div class="stat">📊 Орындалуы: <b>${p}%</b></div>
+ <div class="stat">⚠️ Қалғаны: <b>${rem} мл</b></div>
+ <div class="stat">🔮 Орташа бір қабылдау: <b>${Math.round(avg)} мл</b></div>`;
+ let table="<table><tr><th>Уақыт</th><th>Нақты су</th><th>Болжам</th></tr>";
+ times.forEach((x,i)=>table+=`<tr><td>${x}</td><td>${actual[i]} мл</td><td>${Math.round(predicted[i])} мл</td></tr>`);
+ table+="</table>";document.getElementById("analysisTable").innerHTML=table;
+ drawChart(actual,predicted);
+ document.getElementById("analysis").scrollIntoView({behavior:"smooth"});
+}
+function drawChart(actual,predicted){
+ const c=document.getElementById("waterChart"),dpr=window.devicePixelRatio||1,w=c.clientWidth,h=350;
+ c.width=w*dpr;c.height=h*dpr;const ctx=c.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+ const L=55,R=20,T=30,B=55,W=w-L-R,H=h-T-B,max=1100;
+ ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,h-B);ctx.lineTo(w-R,h-B);ctx.stroke();
+ const y=v=>h-B-(v/max)*H,x=i=>L+i*W/(times.length-1);
+ ctx.setLineDash([8,5]);ctx.beginPath();ctx.moveTo(L,y(1100));ctx.lineTo(w-R,y(1100));ctx.strokeStyle="#d9534f";ctx.stroke();ctx.setLineDash([]);
+ function line(data,dash){
+  ctx.beginPath();data.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));
+  ctx.setLineDash(dash?[8,5]:[]);ctx.strokeStyle=dash?"#7b61ff":"#1597d4";ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);
+  data.forEach((v,i)=>{ctx.beginPath();ctx.arc(x(i),y(v),4,0,Math.PI*2);ctx.fillStyle=dash?"#7b61ff":"#1597d4";ctx.fill()});
+ }
+ line(actual,false);line(predicted,true);
+ ctx.fillStyle="#333";ctx.font="12px Arial";
+ times.forEach((v,i)=>{ctx.save();ctx.translate(x(i),h-12);ctx.rotate(-Math.PI/4);ctx.fillText(v,0,0);ctx.restore()});
+ ctx.fillText("— Норма: 1100 мл",L,18);ctx.fillText("● Нақты   × Болжам",L+140,18);
+}
+</script>
+</body>
+</html>
+
